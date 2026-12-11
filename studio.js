@@ -393,6 +393,17 @@ $('newDialog').onclose=async()=>{
 };
 window.addEventListener('message',event=>{
   const dialog=$('runDialog');
+  if(dialog.open && event.source===dialog.querySelector('iframe').contentWindow &&
+      event.origin==='null' && event.data?.type==='studio:documento' && event.ports.length===1){
+    if(!documentsConnected){
+      $('documentsAccess').hidden=false;
+      event.ports[0].postMessage({error:'Clique em Conectar Documentos na barra da prévia.'});
+      event.ports[0].close();
+      return;
+    }
+    bridge.contentWindow.postMessage(event.data,files,[event.ports[0]]);
+    return;
+  }
   if(dialog.open&&nodes.some(n=>n.tag==='ffmpeg-source'))connectMusicPreview(event,dialog.querySelector('iframe'),bridge);
   if(!dialog.open||event.source!==dialog.querySelector('iframe').contentWindow||event.data?.type!=='studio:evento')return;
   const {tipo,dados}=event.data;
@@ -403,7 +414,18 @@ globalEventBus.on('studio:evento',({projeto,tipo,dados})=>{
   if(projeto===project)status.textContent=[tipo,dados?.metodo,dados?.url,dados?.mensagem||dados?.status].filter(Boolean).join(' · ').slice(0,500);
 });
 $('closeRun').onclick=()=>$('runDialog').close();
-$('runDialog').onclose=()=>$('runDialog').querySelector('iframe').removeAttribute('srcdoc');
+let documentsConnected=false;
+$('documentsAccess').onclick=()=>{
+  documentsConnected=true;
+  $('documentsAccess').hidden=true;
+  const frame=$('runDialog').querySelector('iframe');
+  frame.srcdoc=frame.srcdoc;
+};
+$('runDialog').onclose=()=>{
+  documentsConnected=false;
+  $('documentsAccess').hidden=true;
+  $('runDialog').querySelector('iframe').removeAttribute('srcdoc');
+};
 $('generate').onclick=async()=>{
   if(saving||!ready)return;
   if(handler){await saveHandler();if(handler.value!==codeText)return;}
